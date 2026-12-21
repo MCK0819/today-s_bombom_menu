@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: "오늘 게시물 여부와 상관없이 최신 메뉴를 보내기 (테스트용)"
+        description: "날짜와 중복 여부에 관계없이 최신 메뉴를 Slack에 전송 (기록 유지)"
         type: boolean
         default: false
 
@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - run: pip install requests
+      - run: pip install requests beautifulsoup4
 
       - name: Post menu to Slack
         env:
