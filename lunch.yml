@@ -1,0 +1,56 @@
+name: bombom-lunch-menu
+
+on:
+  schedule:
+    - cron: "0,30 2 * * 1-5"   # 메뉴: KST 평일 11:00, 11:30 (GitHub 스케줄은 몇 분 늦을 수 있음)
+    - cron: "0 0 1 * *"        # 생존 신호: 매달 1일 (60일 비활성 자동 중지 방지)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "오늘 게시물 여부와 상관없이 최신 메뉴를 보내기 (테스트용)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # .last_posted 커밋
+  actions: write    # 워크플로 재활성화 API
+
+concurrency:
+  group: lunch-menu
+  cancel-in-progress: false
+
+jobs:
+  post:
+    if: github.event.schedule != '0 0 1 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      - name: Post menu to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: python post_menu.py ${{ inputs.force && '--force' || '' }}
+
+      - name: Commit sent record
+        if: always()
+        run: |
+          [ -f .last_posted ] || exit 0
+          git config user.name "lunch-bot"
+          git config user.email "lunch-bot@users.noreply.github.com"
+          git add .last_posted
+          git diff --cached --quiet || (git commit -m "menu: $(TZ=Asia/Seoul date +%F)" && git push)
+
+  keepalive:
+    if: github.event.schedule == '0 0 1 * *'
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/lunch.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
