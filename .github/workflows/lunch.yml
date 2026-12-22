@@ -1,9 +1,8 @@
 name: bombom-lunch-menu
 
+# 실행은 cron-job.org가 평일 11:07, 11:37(KST)에 workflow_dispatch API로 호출한다.
+# GitHub schedule은 정각 무렵 지연/누락이 잦아 사용하지 않는다.
 on:
-  schedule:
-    - cron: "0,30 2 * * 1-5"   # 메뉴: KST 평일 11:00, 11:30 (GitHub 스케줄은 몇 분 늦을 수 있음)
-    - cron: "0 0 1 * *"        # 생존 신호: 매달 1일 (60일 비활성 자동 중지 방지)
   workflow_dispatch:
     inputs:
       force:
@@ -13,7 +12,6 @@ on:
 
 permissions:
   contents: write   # .last_posted 커밋
-  actions: write    # 워크플로 재활성화 API
 
 concurrency:
   group: lunch-menu
@@ -21,7 +19,6 @@ concurrency:
 
 jobs:
   post:
-    if: github.event.schedule != '0 0 1 * *'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -46,11 +43,3 @@ jobs:
           git config user.email "lunch-bot@users.noreply.github.com"
           git add .last_posted
           git diff --cached --quiet || (git commit -m "menu: $(TZ=Asia/Seoul date +%F)" && git push)
-
-  keepalive:
-    if: github.event.schedule == '0 0 1 * *'
-    runs-on: ubuntu-latest
-    steps:
-      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/lunch.yml/enable"
-        env:
-          GH_TOKEN: ${{ github.token }}
